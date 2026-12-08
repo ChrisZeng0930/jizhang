@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 记账本</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="记账本">
+<meta name="theme-color" content="#e3120b">
+<meta name="description" content="一个手机优先的个人记账网页。记录每笔生活卡和公务卡消费，跟踪待报销的公务垫付，按类别看本月预算剩余，并按月记录存钱和旅行基金进度。白底黑字、红色强调，像报纸版面的记账本。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact money tool; few words, big numbers.
+   IDEA: a newspaper ledger page: red tab, ruled rows, one headline figure.
+   PICTURE: the quick-add form + the month's remaining budget, large, at the top.
+   COLOUR and TYPE: white, ink #121212, red #e3120b accent, slate #2e6f8e, pale panels #e3ecf0; Source Serif 4 figures + Inter.
+   LAYOUT: one column up to 720px, sticky tab bar at foot on phones, ruled lists. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6670,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#7fb6d1);--pan:light-dark(#e3ecf0,#1b2830);--rule:light-dark(#d5dde2,#2b3a44);--ok:light-dark(#2e6f8e,#7fb6d1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,16px) 96px}
+header{padding:18px 0 8px;border-bottom:2px solid var(--ink);display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.tab0{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:2px 8px;margin-bottom:6px}
+h1{font:600 32px/1.05 "Source Serif 4",Georgia,serif;margin:0}
+.sync{font-size:13px;color:var(--mut);text-align:right}
+nav{display:flex;gap:4px;margin:14px 0 18px;border-bottom:1px solid var(--rule)}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:12px 4px;font:500 15px Inter,sans-serif;color:var(--mut);cursor:pointer;min-height:44px}
+nav button.on{color:var(--ink);border-color:var(--red)}
+section{display:none}section.on{display:block}
+.big{font:600 clamp(40px,11vw,60px)/1 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums}
+.lbl{font-size:13px;color:var(--mut)}
+.panel{background:var(--pan);padding:16px;margin:14px 0}
+form{display:grid;gap:12px}
+input,select,textarea{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:4px;width:100%;min-height:44px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--sl);outline-offset:2px}
+.amt{font:600 34px "Source Serif 4",Georgia,serif;text-align:right}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:15px Inter,sans-serif;min-height:40px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.biz.on{background:var(--sl);border-color:var(--sl);color:#fff}
+.btn{background:var(--red);color:#fff;border:0;border-radius:4px;font:600 16px Inter,sans-serif;padding:12px 18px;min-height:48px;cursor:pointer}
+.btn.g{background:none;color:var(--ink);border:1px solid var(--rule)}
+.btn.s{min-height:36px;padding:6px 12px;font-size:14px}
+ul.led{list-style:none;margin:0;padding:0}
+ul.led li{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--rule);padding:10px 0}
+.grow{flex:1}.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.x{background:none;border:0;color:var(--mut);font-size:20px;width:36px;height:36px;cursor:pointer}
+.bar{height:8px;background:var(--rule);margin-top:6px}.bar i{display:block;height:100%;background:var(--sl)}
+.bar i.over{background:var(--red)}
+.brow{padding:10px 0;border-bottom:1px solid var(--rule)}
+.brow .t{display:flex;justify-content:space-between;gap:8px}
+.warn{color:var(--red);font-weight:600}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--rule);white-space:nowrap}
+.tag.r{border-color:var(--red);color:var(--red)}.tag.s{border-color:var(--sl);color:var(--sl)}
+h2{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:24px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin:12px 0}
+.kpis div{background:var(--bg);padding:12px}
+.kpis b{display:block;font:600 26px "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums}
+.empty{color:var(--mut);padding:14px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+small{color:var(--mut)}
+</style></head><body>
+<div class="wrap">
+<header><div><span class="tab0">2027</span><h1>记账本</h1></div><div class="sync" id="sync">正在连接…</div></header>
+<nav id="nav"><button data-v="add" class="on">记一笔</button><button data-v="month">本月</button><button data-v="reimb">待报销</button><button data-v="save">存钱</button></nav>
+
+<section id="v-add" class="on">
+ <div class="lbl">本月生活预算还剩</div>
+ <div class="big" id="left">—</div>
+ <div class="lbl" id="leftsub"></div>
+ <form id="f" class="panel" autocomplete="off">
+  <input id="amt" class="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" aria-label="金额" required>
+  <div class="chips" id="cards"></div>
+  <div class="chips" id="cats"></div>
+  <div class="row2"><input id="date" type="date" aria-label="日期"><input id="note" placeholder="备注（可不填）" aria-label="备注"></div>
+  <button class="btn" type="submit">记下</button>
+  <small id="hint"></small>
+ </form>
+ <h2>最近</h2><ul class="led" id="recent"></ul>
+</section>
+
+<section id="v-month">
+ <div class="row2"><input id="mon" type="month" aria-label="月份"><button class="btn g" id="copy" type="button">复制本月明细</button></div>
+ <div class="kpis" id="mk"></div>
+ <div id="budg"></div>
+ <h2>明细</h2><ul class="led" id="mlist"></ul>
+</section>
+
+<section id="v-reimb">
+ <div class="kpis" id="rk"></div>
+ <div class="panel"><b>对账</b><div class="row2" style="margin-top:8px"><input id="rbal" type="number" inputmode="decimal" placeholder="报销账户余额"><input id="rdebt" type="number" inputmode="decimal" placeholder="公务卡欠款"></div><div id="rres" style="margin-top:8px"></div><small>余额 + 未到账 − 公务卡欠款，应该约等于周转金 5,000。</small></div>
+ <h2>公务垫付</h2><ul class="led" id="rlist"></ul>
+ <small>在“记一笔”里选公务卡，就会自动加到这里。</small>
+</section>
+
+<section id="v-save">
+ <div class="lbl">2027 已存 / 目标 90,000</div>
+ <div class="big" id="saved">—</div>
+ <div class="bar" style="height:12px"><i id="sbar"></i></div>
+ <div class="kpis" id="sk"></div>
+ <form id="sf" class="panel">
+  <b>发工资后记一次</b>
+  <input id="smon" type="month" aria-label="月份">
+  <div class="row2"><label><span class="lbl">自动存款</span><input id="sauto" type="number" inputmode="decimal" value="5000"></label><label><span class="lbl">本月差补到手</span><input id="spd" type="number" inputmode="decimal" placeholder="0"></label></div>
+  <div class="row2"><label><span class="lbl">加班费到手</span><input id="sot" type="number" inputmode="decimal" placeholder="0"></label><label><span class="lbl">上月结余转存</span><input id="sex" type="number" inputmode="decimal" placeholder="0"></label></div>
+  <div id="splan" class="lbl"></div>
+  <button class="btn" type="submit">保存这个月</button>
+ </form>
+ <h2>每月记录</h2><ul class="led" id="slist"></ul>
+ <h2>备份</h2>
+ <div class="panel"><small>数据只存在这台设备的浏览器里。建议每月导出一次，存到“文件”或发给自己。</small>
+  <div class="row2" style="margin-top:10px"><button class="btn g" id="exp" type="button">导出备份</button><label class="btn g" style="text-align:center;display:flex;align-items:center;justify-content:center">导入备份<input id="imp" type="file" accept=".json,application/json" hidden></label></div>
+  <small id="bk"></small></div>
+</section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const CARDS=[["life","生活卡"],["biz","公务卡"]];
+const LIFE=["正餐","加餐","衣服购物","乒乓球运动","通讯交通订阅","人情医疗","其他"];
+const BIZ=["酒店","机票","火车","打车","其他公务"];
+const BUD=[["吃饭（正餐+加餐）",["正餐","加餐"],2800],["衣服购物",["衣服购物"],800],["乒乓球运动",["乒乓球运动"],300],["通讯交通订阅",["通讯交通订阅"],500],["人情医疗",["人情医疗"],600],["弹性 / 其他",["其他"],1000]];
+const TOTAL=BUD.reduce((a,b)=>a+b[2],0),SNACK_MAX=22,WEEK_FOOD=650,GOAL=90000;
+const Q=[["3 月底",22000,"2027-03"],["6 月底",45000,"2027-06"],["9 月底",67000,"2027-09"],["12 月底",90000,"2027-12"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const ym=s=>s.slice(0,7);
+const money=n=>(Math.round(n*100)/100).toLocaleString("zh-CN",{maximumFractionDigits:2});
+const days=d=>{const [y,m,dd]=d.split("-").map(Number);return Math.floor((new Date()-new Date(y,m-1,dd))/864e5)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1600)}
+
+const D={entries:{},reimb:{},months:{}};
+let db=null,base=null;
+const LS="ledger2027:";
+function lsLoad(){for(const k in D){try{D[k]=JSON.parse(localStorage.getItem(LS+k)||"{}")}catch(e){D[k]={}}}}
+function lsSave(k){try{localStorage.setItem(LS+k,JSON.stringify(D[k]))}catch(e){}}
+async function put(k,id,o){D[k][id]=o;render();if(db){try{await db.collection(base+k).doc(id).set(o)}catch(e){toast("保存失败，请重试")}}else lsSave(k)}
+async function del(k,id){delete D[k][id];render();if(db){try{await db.collection(base+k).doc(id).delete()}catch(e){toast("删除失败")}}else lsSave(k)}
+
+let card="life",cat="正餐";
+function chips(){
+ $("cards").innerHTML=CARDS.map(([v,t])=>`<button type="button" class="chip ${v==="biz"?"biz":""} ${v===card?"on":""}" data-card="${v}">${t}</button>`).join("");
+ const list=card==="biz"?BIZ:LIFE;if(!list.includes(cat))cat=list[0];
+ $("cats").innerHTML=list.map(c=>`<button type="button" class="chip ${card==="biz"?"biz":""} ${c===cat?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+ $("hint").textContent=card==="biz"?"公务卡消费会自动进入待报销清单，不算进生活预算。":"";
+}
+function monthEntries(m){return Object.entries(D.entries).filter(([,e])=>e.card==="life"&&ym(e.date)===m)}
+function spent(m,cats){return monthEntries(m).filter(([,e])=>cats.includes(e.cat)).reduce((a,[,e])=>a+e.amt,0)}
+function weekFood(){const d=new Date(),wd=(d.getDay()+6)%7,s=new Date(d.getFullYear(),d.getMonth(),d.getDate()-wd);const st=s.getFullYear()+"-"+pad(s.getMonth()+1)+"-"+pad(s.getDate());return Object.values(D.entries).filter(e=>e.card==="life"&&(e.cat==="正餐"||e.cat==="加餐")&&e.date>=st).reduce((a,e)=>a+e.amt,0)}
+function li(id,e){return `<li><div class="grow"><div>${esc(e.cat)}${e.note?` <small>· ${esc(e.note)}</small>`:""}</div><small>${esc(e.date)} · ${e.card==="biz"?"公务卡":"生活卡"}</small></div><div class="num">${money(e.amt)}</div><button class="x" aria-label="删除" data-del="${esc(id)}">×</button></li>`}
+
+function render(){
+ const m=ym(today()),all=monthEntries(m).reduce((a,[,e])=>a+e.amt,0),left=TOTAL-all;
+ $("left").textContent=money(left);$("left").style.color=left<0?"var(--red)":"";
+ const snacks=monthEntries(m).filter(([,e])=>e.cat==="加餐").length,wf=weekFood();
+ $("leftsub").innerHTML=`共 ${money(TOTAL)} · 本周吃饭 <span class="${wf>WEEK_FOOD?"warn":""}">${money(wf)} / ${WEEK_FOOD}</span> · 本月加餐 <span class="${snacks>SNACK_MAX?"warn":""}">${snacks} / ${SNACK_MAX} 次</span>`;
+ const rec=Object.entries(D.entries).sort((a,b)=>(b[1].date+b[1].ts).localeCompare(a[1].date+a[1].ts)).slice(0,8);
+ $("recent").innerHTML=rec.length?rec.map(([id,e])=>li(id,e)).join(""):`<li class="empty">还没有记录。输入金额，选卡和类别，点“记下”。</li>`;
+ // month
+ const mm=$("mon").value||m,me=monthEntries(mm),mt=me.reduce((a,[,e])=>a+e.amt,0),ms=me.filter(([,e])=>e.cat==="加餐");
+ $("mk").innerHTML=`<div><span class="lbl">生活支出</span><b>${money(mt)}</b></div><div><span class="lbl">预算剩余</span><b class="${mt>TOTAL?"warn":""}">${money(TOTAL-mt)}</b></div><div><span class="lbl">加餐次数</span><b class="${ms.length>SNACK_MAX?"warn":""}">${ms.length}</b></div><div><span class="lbl">加餐花费</span><b>${money(ms.reduce((a,[,e])=>a+e.amt,0))}</b></div>`;
+ $("budg").innerHTML=BUD.map(([n,c,b])=>{const s=spent(mm,c),p=Math.min(100,s/b*100);return `<div class="brow"><div class="t"><span>${n}</span><span class="num ${s>b?"warn":""}">${money(s)} / ${money(b)}</span></div><div class="bar"><i class="${s>b?"over":""}" style="width:${p}%"></i></div></div>`}).join("");
+ const ml=Object.entries(D.entries).filter(([,e])=>ym(e.date)===mm).sort((a,b)=>b[1].date.localeCompare(a[1].date));
+ $("mlist").innerHTML=ml.length?ml.map(([id,e])=>li(id,e)).join(""):`<li class="empty">这个月没有记录。</li>`;
+ // reimb
+ const R=Object.entries(D.reimb).sort((a,b)=>a[1].date.localeCompare(b[1].date));
+ const open=R.filter(([,r])=>r.st!=="paid"),owed=open.reduce((a,[,r])=>a+r.amt,0),unsub=R.filter(([,r])=>r.st==="new").length,late=open.filter(([,r])=>days(r.date)>30).length;
+ $("rk").innerHTML=`<div><span class="lbl">未到账合计</span><b>${money(owed)}</b></div><div><span class="lbl">还没提交</span><b class="${unsub?"warn":""}">${unsub} 笔</b></div><div><span class="lbl">超过 30 天</span><b class="${late?"warn":""}">${late} 笔</b></div>`;
+ const ST={new:["未提交","r"],sub:["审核中","s"],paid:["已到账",""]},NX={new:"标为已提交",sub:"标为已到账",paid:"撤回"};
+ $("rlist").innerHTML=R.length?R.slice().reverse().map(([id,r])=>{const d=days(r.date);return `<li><div class="grow"><div>${esc(r.cat)}${r.note?` <small>· ${esc(r.note)}</small>`:""}</div><small>${esc(r.date)}${r.st!=="paid"?` · <span class="${d>30?"warn":""}">已等 ${d} 天</span>`:""}</small><div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag ${ST[r.st][1]}">${ST[r.st][0]}</span><button class="btn g s" data-adv="${esc(id)}">${NX[r.st]}</button></div></div><div class="num">${money(r.amt)}</div><button class="x" aria-label="删除" data-rdel="${esc(id)}">×</button></li>`}).join(""):`<li class="empty">没有待报销的垫付。</li>`;
+ recon(owed);
+ // save
+ const M=Object.entries(D.months).sort((a,b)=>a[0].localeCompare(b[0]));
+ let tot=0,trv=0;const cum={};for(const [k,s] of M){tot+=s.auto+s.pd/2+s.ot+s.ex;trv+=s.pd/2;cum[k]=tot}
+ $("saved").textContent=money(tot);$("sbar").style.width=Math.min(100,tot/GOAL*100)+"%";
+ const cur=M.length?M[M.length-1][0]:null;
+ $("sk").innerHTML=`<div><span class="lbl">旅行基金</span><b>${money(trv)}</b></div>`+Q.map(([n,g,k])=>{const v=Object.entries(cum).filter(([kk])=>kk<=k).pop();const done=v&&v[1]>=g;const past=cur&&cur>=k;return `<div><span class="lbl">${n}目标</span><b class="${past&&!done?"warn":""}">${money(g)}</b><small>${done?"已达成":past?"没达到":"进行中"}</small></div>`}).join("");
+ $("slist").innerHTML=M.length?M.slice().reverse().map(([k,s])=>`<li><div class="grow"><div>${esc(k)}</div><small>自动 ${money(s.auto)} · 差补一半 ${money(s.pd/2)} · 加班 ${money(s.ot)} · 结余 ${money(s.ex)}</small></div><div class="num">${money(s.auto+s.pd/2+s.ot+s.ex)}</div><button class="x" aria-label="删除" data-sdel="${esc(k)}">×</button></li>`).join(""):`<li class="empty">每月发工资后记一次，就能看到进度。</li>`;
+ plan();
+}
+function recon(owed){const b=parseFloat($("rbal").value),d=parseFloat($("rdebt").value);if(isNaN(b)||isNaN(d)){$("rres").textContent="";return}const v=b+owed-d,ok=Math.abs(v-5000)<=200;$("rres").innerHTML=`结果 <b>${money(v)}</b> · ${ok?"对得上":`<span class="warn">差 ${money(v-5000)}，查一下有没有漏报或混用</span>`}`}
+function plan(){const pd=parseFloat($("spd").value)||0;$("splan").textContent=pd?`差补 ${money(pd)}：转 ${money(pd/2)} 到存钱账户，${money(pd/2)} 到旅行基金。加班费全部转存钱账户。`:"填上差补，会告诉你各转多少。"}
+
+document.addEventListener("click",ev=>{
+ const t=ev.target.closest("button");if(!t)return;
+ if(t.dataset.v){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===t));document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="v-"+t.dataset.v));try{localStorage.setItem(LS+"view",t.dataset.v)}catch(e){}}
+ else if(t.dataset.card){card=t.dataset.card;chips()}
+ else if(t.dataset.cat){cat=t.dataset.cat;chips()}
+ else if(t.dataset.del){const id=t.dataset.del;del("entries",id);if(D.reimb[id])del("reimb",id);toast("已删除")}
+ else if(t.dataset.rdel){del("reimb",t.dataset.rdel)}
+ else if(t.dataset.sdel){del("months",t.dataset.sdel)}
+ else if(t.dataset.adv){const id=t.dataset.adv,r={...D.reimb[id]};r.st={new:"sub",sub:"paid",paid:"new"}[r.st];r[r.st+"At"]=today();put("reimb",id,r)}
+ else if(t.id==="copy"){const mm=$("mon").value||ym(today());const rows=Object.values(D.entries).filter(e=>ym(e.date)===mm).map(e=>[e.date,e.card==="biz"?"公务卡":"生活卡",e.cat,e.amt,(e.note||"").replace(/[,\n]/g," ")].join(","));navigator.clipboard.writeText("日期,卡,类别,金额,备注\n"+rows.join("\n")).then(()=>toast("已复制，可粘贴到表格"),()=>toast("复制失败"))}
+});
+$("f").addEventListener("submit",ev=>{ev.preventDefault();const amt=parseFloat($("amt").value);if(!(amt>0)){toast("请输入金额");return}
+ const id=uid(),e={amt,card,cat,date:$("date").value||today(),note:$("note").value.trim().slice(0,80),ts:new Date().toISOString()};
+ put("entries",id,e);if(card==="biz")put("reimb",id,{amt,cat,date:e.date,note:e.note,st:"new"});
+ $("amt").value="";$("note").value="";toast(card==="biz"?"已记下，并加入待报销":"已记下");$("amt").focus()});
+$("sf").addEventListener("submit",ev=>{ev.preventDefault();const k=$("smon").value;if(!k){toast("请选月份");return}
+ const n=id=>parseFloat($(id).value)||0;put("months",k,{auto:n("sauto"),pd:n("spd"),ot:n("sot"),ex:n("sex")});toast("已保存 "+k)});
+["rbal","rdebt"].forEach(i=>$(i).addEventListener("input",render));
+$("spd").addEventListener("input",plan);$("mon").addEventListener("change",render);
+$("smon").addEventListener("change",()=>{const s=D.months[$("smon").value];if(s){$("sauto").value=s.auto;$("spd").value=s.pd||"";$("sot").value=s.ot||"";$("sex").value=s.ex||""}});
+
+$("date").value=today();$("mon").value=ym(today());$("smon").value=ym(today());
+try{const v=localStorage.getItem(LS+"view");if(v){const b=document.querySelector(`nav button[data-v="${v}"]`);b&&b.click()}}catch(e){}
+
+$("exp").addEventListener("click",()=>{const txt=JSON.stringify({v:1,at:today(),entries:D.entries,reimb:D.reimb,months:D.months});
+ try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download="记账本备份-"+today()+".json";document.body.appendChild(a);a.click();a.remove();$("bk").textContent="已导出 "+today()}catch(e){navigator.clipboard.writeText(txt).then(()=>toast("已复制备份文本"),()=>toast("导出失败"))}});
+$("imp").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o||!o.entries)throw 0;
+ for(const k of ["entries","reimb","months"]){D[k]={...D[k],...(o[k]||{})};lsSave(k)}render();toast("已导入，和现有记录合并")}catch(e){toast("文件不对，导入失败")}ev.target.value=""});
+lsLoad();chips();render();
+$("sync").textContent="数据存在本机";
+
+}
+</script></body></html>
